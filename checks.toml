@@ -1,7 +1,7 @@
 # Report vs source checks for Halden Supply (demo data).
 # Each check is one measure written twice: as the source system defines it, and as the report calculates it.
 # Business rules the source queries follow:
-#   - the business day is US Central time (UTC-6 in this demo)
+#   - the business day is US Eastern time (UTC-5 in this demo)
 #   - a product's cost is the cost valid on the order date
 
 title = "Halden Supply sales report vs the ERP, orders to 30 Jun 2026"
@@ -16,14 +16,14 @@ grain = ["month"]
 tolerance_pct = 0.01
 tolerance_abs = 1.0
 source_sql = """
-SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS month,
+SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-5 hours')) AS month,
        SUM(ROUND(l.qty * l.unit_price, 2)) AS value
 FROM orders o JOIN order_lines l ON l.order_id = o.order_id
 GROUP BY 1"""
 target_sql = "SELECT substr(order_date, 1, 7) AS month, SUM(gross_sales) AS value FROM fact_sales GROUP BY 1"
   [checks.detail]
   source_sql = """
-  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS period,
+  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-5 hours')) AS period,
          ROUND(l.qty * l.unit_price, 2) AS value
   FROM orders o JOIN order_lines l ON l.order_id = o.order_id"""
   target_sql = "SELECT line_id AS key, substr(order_date, 1, 7) AS period, gross_sales AS value FROM fact_sales"
@@ -34,12 +34,12 @@ grain = ["month"]
 tolerance_pct = 0.0
 tolerance_abs = 0
 source_sql = """
-SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS month, SUM(l.qty) AS value
+SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-5 hours')) AS month, SUM(l.qty) AS value
 FROM orders o JOIN order_lines l ON l.order_id = o.order_id GROUP BY 1"""
 target_sql = "SELECT substr(order_date, 1, 7) AS month, SUM(qty) AS value FROM fact_sales GROUP BY 1"
   [checks.detail]
   source_sql = """
-  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS period, l.qty AS value
+  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-5 hours')) AS period, l.qty AS value
   FROM orders o JOIN order_lines l ON l.order_id = o.order_id"""
   target_sql = "SELECT line_id AS key, substr(order_date, 1, 7) AS period, qty AS value FROM fact_sales"
 
@@ -49,11 +49,11 @@ grain = ["month"]
 tolerance_pct = 0.0
 tolerance_abs = 0
 source_sql = """
-SELECT strftime('%Y-%m', datetime(ordered_at_utc, '-6 hours')) AS month, COUNT(*) AS value
+SELECT strftime('%Y-%m', datetime(ordered_at_utc, '-5 hours')) AS month, COUNT(*) AS value
 FROM orders GROUP BY 1"""
 target_sql = "SELECT substr(order_date, 1, 7) AS month, COUNT(DISTINCT order_id) AS value FROM fact_sales GROUP BY 1"
   [checks.detail]
-  source_sql = "SELECT order_id AS key, strftime('%Y-%m', datetime(ordered_at_utc, '-6 hours')) AS period, 1 AS value FROM orders"
+  source_sql = "SELECT order_id AS key, strftime('%Y-%m', datetime(ordered_at_utc, '-5 hours')) AS period, 1 AS value FROM orders"
   target_sql = "SELECT DISTINCT order_id AS key, substr(order_date, 1, 7) AS period, 1 AS value FROM fact_sales"
 
 [[checks]]
@@ -62,22 +62,22 @@ grain = ["month"]
 tolerance_pct = 0.01
 tolerance_abs = 1.0
 source_sql = """
-SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS month,
+SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-5 hours')) AS month,
        SUM(ROUND(l.qty * c.unit_cost, 2)) AS value
 FROM orders o
 JOIN order_lines l ON l.order_id = o.order_id
 JOIN cost_history c ON c.product_id = l.product_id
- AND date(datetime(o.ordered_at_utc, '-6 hours')) BETWEEN c.valid_from AND c.valid_to
+ AND date(datetime(o.ordered_at_utc, '-5 hours')) BETWEEN c.valid_from AND c.valid_to
 GROUP BY 1"""
 target_sql = "SELECT substr(order_date, 1, 7) AS month, SUM(cost) AS value FROM fact_sales GROUP BY 1"
   [checks.detail]
   source_sql = """
-  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS period,
+  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-5 hours')) AS period,
          ROUND(l.qty * c.unit_cost, 2) AS value
   FROM orders o
   JOIN order_lines l ON l.order_id = o.order_id
   JOIN cost_history c ON c.product_id = l.product_id
-   AND date(datetime(o.ordered_at_utc, '-6 hours')) BETWEEN c.valid_from AND c.valid_to"""
+   AND date(datetime(o.ordered_at_utc, '-5 hours')) BETWEEN c.valid_from AND c.valid_to"""
   target_sql = "SELECT line_id AS key, substr(order_date, 1, 7) AS period, cost AS value FROM fact_sales"
 
 [[checks]]
@@ -117,5 +117,5 @@ tolerance_abs = 0
 source_sql = """
 SELECT COUNT(DISTINCT l.product_id) AS value
 FROM orders o JOIN order_lines l ON l.order_id = o.order_id
-WHERE datetime(o.ordered_at_utc, '-6 hours') < '2026-01-01'"""
+WHERE datetime(o.ordered_at_utc, '-5 hours') < '2026-01-01'"""
 target_sql = "SELECT COUNT(DISTINCT product_id) AS value FROM fact_sales WHERE order_date < '2026-01-01'"

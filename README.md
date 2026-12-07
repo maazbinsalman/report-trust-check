@@ -15,8 +15,8 @@ The report showed **$16.73M** of gross sales against **$16.43M** in the ERP, 1.8
 | Problem | How the tool described it | Effect on the report |
 | --- | --- | --- |
 | **The join to cost history had no date filter.** Nine products changed cost during the period, so their order lines were loaded twice. | 1,943 lines duplicated. "Check joins to tables with more than one row per key, such as price or cost history." | Sales overstated by $305K. Cost of sales was also overstated, and used the wrong cost on 1,095 lines. |
-| **The report took the order date from the UTC timestamp,** but the business day is US Central. | 704 lines moved one month later. "Usually a date taken from a UTC timestamp instead of the business time zone." | $136K counted in the wrong month. 17 of 18 months had the wrong order count. |
-| **West's returns never loaded.** The filter looked for region `'W'`, but West is stored as `'W '`, with a trailing space. | 576 returns missing, "all in one group: 'W'". | Returns understated by $64.7K, 20% of the total. |
+| **The report took the order date from the UTC timestamp,** but the business day is US Eastern. | 606 lines moved one month later. "Usually a date taken from a UTC timestamp instead of the business time zone." | $116K counted in the wrong month. 16 of 18 months had the wrong order count. |
+| **West's returns never loaded.** The filter looked for region `'W'`, but West is stored as `'W '`, with a trailing space. | 578 returns missing, "all in one group: 'W'". | Returns understated by $64.8K, 20% of the total. |
 | **The refresh ran at 6 pm on the last day.** | 25 lines missing, "all in the latest period". | June 2026 short by $3.3K. |
 
 Two checks passed: the customer count in the model, and products sold in 2025. A passing check is worth showing too. It tells you which numbers you can stop worrying about.

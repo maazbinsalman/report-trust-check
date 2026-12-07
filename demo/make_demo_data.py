@@ -6,7 +6,7 @@
 
 The problems are ones I've met in real reporting work, recreated on made-up data:
     1. A join to cost history with no date filter duplicates lines for products whose cost changed.
-    2. The report takes the order date from the UTC timestamp, but the business day is US Central,
+    2. The report takes the order date from the UTC timestamp, but the business day is US Eastern,
        so late-evening orders land on the next day (and sometimes the next month).
     3. The returns load filters on region code 'W', but West's code is stored as 'W ' (trailing space),
        so West's returns never reach the report.
@@ -25,9 +25,9 @@ import numpy as np
 import pandas as pd
 
 SEED = 7
-START, END = datetime(2025, 1, 1, 6), datetime(2026, 7, 1, 6)    # 1 Jan 2025 to 30 Jun 2026, Central time
-REFRESH_CUTOFF_UTC = datetime(2026, 7, 1, 0, 0)                     # 6 pm Central on 30 Jun
-CENTRAL_OFFSET = timedelta(hours=-6)                                 # kept simple: no DST
+START, END = datetime(2025, 1, 1, 5), datetime(2026, 7, 1, 5)    # 1 Jan 2025 to 30 Jun 2026, Eastern time
+REFRESH_CUTOFF_UTC = datetime(2026, 6, 30, 23, 0)                   # 6 pm Eastern on 30 Jun
+BUSINESS_TZ_OFFSET = timedelta(hours=-5)                             # US Eastern, kept simple: no DST
 
 
 def build_source(rng):
@@ -38,7 +38,7 @@ def build_source(rng):
         "region_code": rng.choice(regions, 1500, p=[.3, .25, .25, .2]),
         "created_at": [START + timedelta(days=int(d)) for d in rng.integers(-400, 520, 1500)],
     })
-    cats = ["Beverages", "Snacks", "Household", "Personal care", "Frozen", "Grocery"]
+    cats = ["Plumbing", "Electrical", "HVAC", "Tools", "Fasteners", "Safety"]
     products = pd.DataFrame({
         "product_id": np.arange(1, 401),
         "sku": [f"SKU-{i:05d}" for i in range(1, 401)],
