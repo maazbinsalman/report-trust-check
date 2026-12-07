@@ -20,9 +20,22 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 
-def connect(url: str):
-    """sqlite paths work out of the box. For SQL Server or Snowflake, pass any DB-API connection instead."""
-    return sqlite3.connect(f"file:{url}?mode=ro", uri=True)
+def connect(spec, base="."):
+    """A database entry in the config is either a SQLite path or a table such as
+    { type = "powerbi" } for a published Power BI model. For SQL Server or Snowflake,
+    swap in any DB-API connection (pyodbc, snowflake-connector) here."""
+    from pathlib import Path
+    if isinstance(spec, dict) and spec.get("type") == "powerbi":
+        from .powerbi import from_config
+        return from_config(spec)
+    return sqlite3.connect(f"file:{Path(base) / spec}?mode=ro", uri=True)
+
+
+def fetch(conn, query: str) -> pd.DataFrame:
+    """SQL through a DB-API connection, or DAX through a Power BI model."""
+    if hasattr(conn, "query"):
+        return conn.query(query)
+    return pd.read_sql(query, conn)
 
 
 @dataclass
@@ -122,19 +135,20 @@ def explain(src: pd.DataFrame, tgt: pd.DataFrame):
 
 def run_check(chk: dict, conns: dict) -> Result:
     grain = chk.get("grain", [])
-    s = pd.read_sql(chk["source_sql"], conns[chk.get("source_db", "source")])
-    t = pd.read_sql(chk["target_sql"], conns[chk.get("target_db", "target")])
+    src_q = chk.get("source_query", chk.get("source_sql"))
+    tgt_q = chk.get("target_query", chk.get("target_sql"))
+    s = fetch(conns[chk.get("source_db", "source")], src_q)
+    t = fetch(conns[chk.get("target_db", "target")], tgt_q)
     cells = compare(s, t, grain, chk.get("tolerance_pct", 0.01), chk.get("tolerance_abs", 1.0))
     res = Result(chk["name"], grain, cells)
     det = chk.get("detail")
     if det and not res.ok:
-        ds = pd.read_sql(det["source_sql"], conns[chk.get("source_db", "source")])
-        dt = pd.read_sql(det["target_sql"], conns[chk.get("target_db", "target")])
+        ds = fetch(conns[chk.get("source_db", "source")], det.get("source_query", det.get("source_sql")))
+        dt = fetch(conns[chk.get("target_db", "target")], det.get("target_query", det.get("target_sql")))
         res.causes, res.examples, res.hints = explain(ds, dt)
     return res
 
 
 def run(config: dict, base=".") -> list[Result]:
-    from pathlib import Path
-    conns = {k: connect(str(Path(base) / v)) for k, v in config["databases"].items()}
+    conns = {k: connect(v, base) for k, v in config["databases"].items()}
     return [run_check(c, conns) for c in config["checks"]]

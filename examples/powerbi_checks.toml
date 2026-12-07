@@ -1,0 +1,41 @@
+# Example: check a published Power BI model against the SQL warehouse it's built from.
+# Not run in the demo (it needs a real tenant). Set PBI_TENANT_ID, PBI_CLIENT_ID, PBI_CLIENT_SECRET,
+# PBI_WORKSPACE_ID and PBI_DATASET_ID, and replace the SQLite source with your warehouse connection.
+title = "Sales model vs warehouse, month to date"
+labels = ["Warehouse", "Power BI"]
+
+[databases]
+source = "warehouse.db"
+target = { type = "powerbi", wait_for_refresh = true, timeout_min = 30, poll_sec = 60 }
+
+[[checks]]
+name = "Total sales by month"
+grain = ["month"]
+tolerance_pct = 0.01
+tolerance_abs = 1.0
+source_query = """
+SELECT strftime('%Y-%m', sale_date) AS month, SUM(net_amount) AS value
+FROM fact_sales GROUP BY 1"""
+# DAX against the published model: the same number a report user sees
+target_query = """
+EVALUATE
+SELECTCOLUMNS(
+    SUMMARIZECOLUMNS('Calendar'[Year Month], "v", [Total Sales]),
+    "month", 'Calendar'[Year Month],
+    "value", [v]
+)"""
+
+[[checks]]
+name = "Gross margin %"
+tolerance_pct = 0.0
+tolerance_abs = 0.0005
+source_query = "SELECT (SUM(net_amount) - SUM(cost_amount)) / SUM(net_amount) AS value FROM fact_sales"
+target_query = 'EVALUATE ROW("value", [Gross Margin %])'
+
+[[checks]]
+name = "Inventory value (snapshot)"
+tolerance_pct = 0.05
+tolerance_abs = 1.0
+# Snapshots move between the refresh and the check, so they get a slightly wider tolerance
+source_query = "SELECT SUM(qty_on_hand * avg_cost) AS value FROM inventory"
+target_query = 'EVALUATE ROW("value", [Inventory Value])'

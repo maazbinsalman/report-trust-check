@@ -16,6 +16,7 @@ def main(argv=None):
     p.add_argument("config")
     p.add_argument("--out", default="output")
     p.add_argument("--title", default="Can we trust this number?")
+    p.add_argument("--email", action="store_true", help="email the results (settings from environment variables)")
     a = p.parse_args(argv)
 
     cfg_path = Path(a.config)
@@ -37,6 +38,12 @@ def main(argv=None):
         for h in r.hints:
             print(f"            > {h}")
     print(f"\nReports written to {out}/")
+    if a.email:
+        from .notify import send
+        n_bad = sum(not r.ok for r in results)
+        status = "all checks match" if not n_bad else f"{n_bad} of {len(results)} checks need attention"
+        send(out / f"{stem}_report.html", out / f"{stem}_report.xlsx", f"{a.title}: {status}")
+        print("Results emailed.")
     return 0 if all(r.ok for r in results) else 1
 
 

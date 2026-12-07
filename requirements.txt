@@ -2,3 +2,5 @@ pandas
 numpy
 xlsxwriter
 pytest
+requests
+msal        # only needed to check a live Power BI model
