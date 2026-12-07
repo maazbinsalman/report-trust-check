@@ -1,0 +1,121 @@
+# Report vs source checks for Halden Supply (demo data).
+# Each check is one measure written twice: as the source system defines it, and as the report calculates it.
+# Business rules the source queries follow:
+#   - the business day is US Central time (UTC-6 in this demo)
+#   - a product's cost is the cost valid on the order date
+
+title = "Halden Supply sales report vs the ERP, orders to 30 Jun 2026"
+
+[databases]
+source = "demo_data/source.db"
+target = "demo_data/report.db"
+
+[[checks]]
+name = "Gross sales by month"
+grain = ["month"]
+tolerance_pct = 0.01
+tolerance_abs = 1.0
+source_sql = """
+SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS month,
+       SUM(ROUND(l.qty * l.unit_price, 2)) AS value
+FROM orders o JOIN order_lines l ON l.order_id = o.order_id
+GROUP BY 1"""
+target_sql = "SELECT substr(order_date, 1, 7) AS month, SUM(gross_sales) AS value FROM fact_sales GROUP BY 1"
+  [checks.detail]
+  source_sql = """
+  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS period,
+         ROUND(l.qty * l.unit_price, 2) AS value
+  FROM orders o JOIN order_lines l ON l.order_id = o.order_id"""
+  target_sql = "SELECT line_id AS key, substr(order_date, 1, 7) AS period, gross_sales AS value FROM fact_sales"
+
+[[checks]]
+name = "Units by month"
+grain = ["month"]
+tolerance_pct = 0.0
+tolerance_abs = 0
+source_sql = """
+SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS month, SUM(l.qty) AS value
+FROM orders o JOIN order_lines l ON l.order_id = o.order_id GROUP BY 1"""
+target_sql = "SELECT substr(order_date, 1, 7) AS month, SUM(qty) AS value FROM fact_sales GROUP BY 1"
+  [checks.detail]
+  source_sql = """
+  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS period, l.qty AS value
+  FROM orders o JOIN order_lines l ON l.order_id = o.order_id"""
+  target_sql = "SELECT line_id AS key, substr(order_date, 1, 7) AS period, qty AS value FROM fact_sales"
+
+[[checks]]
+name = "Orders by month"
+grain = ["month"]
+tolerance_pct = 0.0
+tolerance_abs = 0
+source_sql = """
+SELECT strftime('%Y-%m', datetime(ordered_at_utc, '-6 hours')) AS month, COUNT(*) AS value
+FROM orders GROUP BY 1"""
+target_sql = "SELECT substr(order_date, 1, 7) AS month, COUNT(DISTINCT order_id) AS value FROM fact_sales GROUP BY 1"
+  [checks.detail]
+  source_sql = "SELECT order_id AS key, strftime('%Y-%m', datetime(ordered_at_utc, '-6 hours')) AS period, 1 AS value FROM orders"
+  target_sql = "SELECT DISTINCT order_id AS key, substr(order_date, 1, 7) AS period, 1 AS value FROM fact_sales"
+
+[[checks]]
+name = "Cost of sales by month"
+grain = ["month"]
+tolerance_pct = 0.01
+tolerance_abs = 1.0
+source_sql = """
+SELECT strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS month,
+       SUM(ROUND(l.qty * c.unit_cost, 2)) AS value
+FROM orders o
+JOIN order_lines l ON l.order_id = o.order_id
+JOIN cost_history c ON c.product_id = l.product_id
+ AND date(datetime(o.ordered_at_utc, '-6 hours')) BETWEEN c.valid_from AND c.valid_to
+GROUP BY 1"""
+target_sql = "SELECT substr(order_date, 1, 7) AS month, SUM(cost) AS value FROM fact_sales GROUP BY 1"
+  [checks.detail]
+  source_sql = """
+  SELECT l.line_id AS key, strftime('%Y-%m', datetime(o.ordered_at_utc, '-6 hours')) AS period,
+         ROUND(l.qty * c.unit_cost, 2) AS value
+  FROM orders o
+  JOIN order_lines l ON l.order_id = o.order_id
+  JOIN cost_history c ON c.product_id = l.product_id
+   AND date(datetime(o.ordered_at_utc, '-6 hours')) BETWEEN c.valid_from AND c.valid_to"""
+  target_sql = "SELECT line_id AS key, substr(order_date, 1, 7) AS period, cost AS value FROM fact_sales"
+
+[[checks]]
+name = "Returns by region"
+grain = ["region"]
+tolerance_pct = 0.01
+tolerance_abs = 1.0
+source_sql = """
+SELECT TRIM(cu.region_code) AS region, SUM(ROUND(r.qty_returned * l.unit_price, 2)) AS value
+FROM returns r
+JOIN order_lines l ON l.line_id = r.line_id
+JOIN orders o ON o.order_id = l.order_id
+JOIN customers cu ON cu.customer_id = o.customer_id
+GROUP BY 1"""
+target_sql = "SELECT TRIM(region_code) AS region, SUM(returned_sales) AS value FROM fact_returns GROUP BY 1"
+  [checks.detail]
+  source_sql = """
+  SELECT r.return_id AS key, 'all' AS period, ROUND(r.qty_returned * l.unit_price, 2) AS value,
+         TRIM(cu.region_code) AS "group"
+  FROM returns r
+  JOIN order_lines l ON l.line_id = r.line_id
+  JOIN orders o ON o.order_id = l.order_id
+  JOIN customers cu ON cu.customer_id = o.customer_id"""
+  target_sql = "SELECT return_id AS key, 'all' AS period, returned_sales AS value, TRIM(region_code) AS \"group\" FROM fact_returns"
+
+[[checks]]
+name = "Customers in the model"
+tolerance_pct = 0.0
+tolerance_abs = 0
+source_sql = "SELECT COUNT(*) AS value FROM customers WHERE created_at < '2026-06-15'"
+target_sql = "SELECT COUNT(*) AS value FROM dim_customer"
+
+[[checks]]
+name = "Products sold, 2025"
+tolerance_pct = 0.0
+tolerance_abs = 0
+source_sql = """
+SELECT COUNT(DISTINCT l.product_id) AS value
+FROM orders o JOIN order_lines l ON l.order_id = o.order_id
+WHERE datetime(o.ordered_at_utc, '-6 hours') < '2026-01-01'"""
+target_sql = "SELECT COUNT(DISTINCT product_id) AS value FROM fact_sales WHERE order_date < '2026-01-01'"

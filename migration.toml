@@ -1,0 +1,71 @@
+# Migration parity: the same KPIs from the old reporting model and the rebuilt one on the new platform.
+# Both sides should return identical numbers before anyone switches over.
+title = "Old reporting model vs the rebuilt model on the new platform, every KPI by month"
+labels = ["Old model", "New platform"]
+
+[databases]
+old = "demo_data/report.db"
+new = "demo_data/new_platform.db"
+
+[[checks]]
+name = "Gross sales by month"
+grain = ["month"]
+source_db = "old"
+target_db = "new"
+tolerance_pct = 0.0
+tolerance_abs = 0.01
+source_sql = "SELECT substr(order_date,1,7) AS month, SUM(gross_sales) AS value FROM fact_sales GROUP BY 1"
+target_sql = "SELECT substr(order_date,1,7) AS month, SUM(gross_sales) AS value FROM fact_sales GROUP BY 1"
+
+[[checks]]
+name = "Units by month"
+grain = ["month"]
+source_db = "old"
+target_db = "new"
+tolerance_pct = 0.0
+tolerance_abs = 0
+source_sql = "SELECT substr(order_date,1,7) AS month, SUM(qty) AS value FROM fact_sales GROUP BY 1"
+target_sql = "SELECT substr(order_date,1,7) AS month, SUM(qty) AS value FROM fact_sales GROUP BY 1"
+
+[[checks]]
+name = "Orders by month"
+grain = ["month"]
+source_db = "old"
+target_db = "new"
+tolerance_pct = 0.0
+tolerance_abs = 0
+source_sql = "SELECT substr(order_date,1,7) AS month, COUNT(DISTINCT order_id) AS value FROM fact_sales GROUP BY 1"
+target_sql = "SELECT substr(order_date,1,7) AS month, COUNT(DISTINCT order_id) AS value FROM fact_sales GROUP BY 1"
+
+[[checks]]
+name = "Cost of sales by month"
+grain = ["month"]
+source_db = "old"
+target_db = "new"
+tolerance_pct = 0.0
+tolerance_abs = 0.01
+source_sql = "SELECT substr(order_date,1,7) AS month, SUM(cost) AS value FROM fact_sales GROUP BY 1"
+target_sql = "SELECT substr(order_date,1,7) AS month, SUM(cost) AS value FROM fact_sales GROUP BY 1"
+
+[[checks]]
+name = "Returns by region"
+grain = ["region"]
+source_db = "old"
+target_db = "new"
+tolerance_pct = 0.0
+tolerance_abs = 0.01
+source_sql = "SELECT TRIM(region_code) AS region, SUM(returned_sales) AS value FROM fact_returns GROUP BY 1"
+target_sql = "SELECT TRIM(region_code) AS region, SUM(returned_sales) AS value FROM fact_returns GROUP BY 1"
+
+[[checks]]
+name = "Active customers by month"
+grain = ["month"]
+source_db = "old"
+target_db = "new"
+tolerance_pct = 0.0
+tolerance_abs = 0
+source_sql = "SELECT month, value FROM v_active_customers"
+target_sql = "SELECT month, value FROM v_active_customers"
+  [checks.detail]
+  source_sql = "SELECT DISTINCT customer_id || '-' || substr(order_date,1,7) AS key, substr(order_date,1,7) AS period, 1 AS value FROM fact_sales"
+  target_sql = "SELECT DISTINCT f.customer_id || '-' || substr(f.order_date,1,7) AS key, substr(f.order_date,1,7) AS period, 1 AS value FROM fact_sales f JOIN dim_customer d ON d.customer_id = f.customer_id"
